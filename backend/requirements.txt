@@ -1,0 +1,26 @@
+# Core Framework
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+
+# Database
+sqlalchemy==2.0.25
+psycopg2-binary==2.9.9
+
+# Environment Variables
+python-dotenv==1.0.0
+
+# HTTP Requests
+requests==2.31.0
+
+# LangChain & AI
+langchain==0.1.0
+langchain-openai==0.0.5
+langchain-core==0.1.10
+langgraph==0.0.20
+
+# Message Queue
+pika==1.3.2
+
+# Background Task Queue (Optional - if using rq)
+redis==5.0.1
+rq==1.15.1

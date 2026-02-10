@@ -5,3 +5,7 @@ db
 requests
 langgraph
 langchain_openai
+fastapi
+redis 
+rq
+worker

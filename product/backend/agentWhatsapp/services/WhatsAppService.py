@@ -1,26 +1,32 @@
+# agentWhatsapp/services/whatsapp_service.py
 
-from langgraph.prebuilt import create_react_agent
-from langchain.agents import create_agent
 from .llm_service import get_llm_chat
 from .tools_service import (
-    tool_get_all_products,  
+    tool_get_all_products,
     tool_get_product_by_name,
     tool_add_client,
     tool_get_client_by_phone,
-    tool_update_client_status
+    tool_update_client_status,
+    tool_log_conversation,
+    tool_get_conversation_history
 )
-
+from langchain.agents import create_agent
+from langchain_core.messages import SystemMessage, HumanMessage
+import asyncio
 
 
 class WhatsAppService:
-    def __init__(self):
+    def __init__(self, enterprise_id: int):
+        self.enterprise_id = enterprise_id  # Pour multi-entreprises
         self.llm_chat = get_llm_chat()
         self.tools = [
             tool_get_all_products,
             tool_get_product_by_name,
             tool_add_client,
             tool_get_client_by_phone,
-            tool_update_client_status
+            tool_update_client_status,
+            tool_log_conversation,
+            tool_get_conversation_history
         ]
         self.prompt_template = """You are a helpful WhatsApp customer service assistant for an e-commerce business.
 
@@ -44,41 +50,63 @@ Communication style:
 - Confirm actions (e.g., "I've saved your information ✓")
 - Don't overwhelm with too much text at once
 
-Remember: You have access to tools - use them proactively to provide the best service!"""
+Remember: You have access to tools - use them proactively to provide the best service!
+"""
 
-    
+        # Créer un agent LangChain
+        self.agent = create_agent(model=self.llm_chat, tools=self.tools)
 
-    def fetch_all_products(self):
-        return tool_get_all_products()
+    # ======================================
+    # Fonctions pour gérer les clients et sessions
+    # ======================================
+    async def get_or_create_client_session(self, phone: str, name: str = None, email: str = None):
+        """Récupérer le client par téléphone ou le créer et retourner session_id"""
+        client = tool_get_client_by_phone(enterprise_id=self.enterprise_id, phone=phone)
+        if client is None:
+            client_info = tool_add_client(self.enterprise_id, name=name, phone=phone, email=email)
+            client_id = client_info["client_id"]
+            session_id = client_info["session_id"]
+        else:
+            client_id = client["id"]
+            # Récupérer ou créer session pour ce client
+            session_id = tool_add_client(self.enterprise_id, name=client["name"], phone=phone)["session_id"]
+        return client_id, session_id
 
-    def fetch_product_by_name(self, name: str):
-        return tool_get_product_by_name(name)
+    # ======================================
+    # Fonction principale pour traiter un message
+    # ======================================
+    async def handle_message(self, phone: str, message: str, name: str = None, email: str = None):
+        """
+        Traiter un message envoyé par un client via WhatsApp.
+        - phone: numéro du client
+        - message: texte reçu
+        - name/email: utilisés si nouveau client
+        """
+        # 1️⃣ Récupérer ou créer client + session
+        client_id, session_id = await self.get_or_create_client_session(phone, name, email)
 
-    def create_client(self, name: str, phone: str, email: str = None):
-        return tool_add_client(name, phone, email)
+        # 2️⃣ Log du message client
+        tool_log_conversation(session_id=session_id, message=message, sender="client")
 
-    def fetch_client_by_phone(self, phone: str):
-        return tool_get_client_by_phone(phone)
+        # 3️⃣ Récupérer l'historique de la session pour contexte
+        history = tool_get_conversation_history(session_id=session_id)
+        history_text = "\n".join([f"{h['sender']}: {h['message']}" for h in history])
 
-    def change_client_status(self, client_id: int, status: str):
-        return tool_update_client_status(client_id, status)
-    
-# Example usage:
-WhatsAppService=WhatsAppService()
-#agentWhatsapp=create_react_agent(llm=WhatsAppService.llm_chat, tools=WhatsAppService.tools)
+        # 4️⃣ Construire le prompt pour l'IA
+        system_message = SystemMessage(content=self.prompt_template)
+        human_message = HumanMessage(content=f"{history_text}\nClient: {message}")
 
-agentWhatsapp=create_agent(model=WhatsAppService.llm_chat, tools=WhatsAppService.tools)
+        # 5️⃣ Appeler l'agent LangChain de façon asynchrone
+        loop = asyncio.get_event_loop()
+        response = await loop.run_in_executor(
+            None,
+            lambda: self.agent.invoke({"messages": [system_message, human_message]})
+        )
 
-from langchain_core.messages import SystemMessage, HumanMessage
+        # 6️⃣ Extraire la réponse de l'agent
+        bot_reply = response["messages"][-1].content
 
-def handle_customer_message( message: str):
-    result = agentWhatsapp.invoke({
-        "messages": [
-            SystemMessage(content=WhatsAppService.prompt_template),
-            HumanMessage(content=message)
-        ]
-    })
-    return result["messages"][-1].content
+        # 7️⃣ Log de la réponse de l'agent
+        tool_log_conversation(session_id=session_id, message=bot_reply, sender="bot")
 
-print(handle_customer_message(message="Hello! I'm looking tool to manage my clients from your products,i m interesting in crm , give me the name of your product"))
-
+        return bot_reply

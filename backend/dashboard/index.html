@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediBot Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .sidebar-item:hover {
+            background: #6366f1;
+            color: white;
+            transform: translateX(5px);
+            transition: all 0.3s;
+        }
+    </style>
+</head>
+
+<body class="flex h-screen">
+
+    <!-- Sidebar -->
+    <aside class="w-64 glass hidden md:flex flex-col border-r">
+        <div
+            class="p-6 text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+            MediBot SaaS
+        </div>
+        <nav class="flex-1 px-4 space-y-2 mt-4">
+            <a href="#" class="sidebar-item flex items-center p-3 rounded-xl text-indigo-600 bg-indigo-50 font-semibold"
+                onclick="showSection('overview')">
+                <span class="mr-3">📊</span> Overview
+            </a>
+            <a href="#" class="sidebar-item flex items-center p-3 rounded-xl text-gray-600"
+                onclick="showSection('appointments')">
+                <span class="mr-3">📅</span> Appointments
+            </a>
+            <a href="#" class="sidebar-item flex items-center p-3 rounded-xl text-gray-600"
+                onclick="showSection('clients')">
+                <span class="mr-3">👥</span> Customers
+            </a>
+            <a href="#" class="sidebar-item flex items-center p-3 rounded-xl text-gray-600"
+                onclick="showSection('settings')">
+                <span class="mr-3">⚙️</span> API Config
+            </a>
+            <a href="#" class="sidebar-item flex items-center p-3 rounded-xl text-red-600 mt-10" onclick="logout()">
+                <span class="mr-3">🚪</span> Logout
+            </a>
+        </nav>
+        <div class="p-4 border-t">
+            <div class="flex items-center space-x-3 p-3 glass rounded-xl">
+                <div
+                    class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold">
+                    A</div>
+                <div class="text-sm">
+                    <p class="font-semibold" id="enterprise-name">Tech Store</p>
+                    <p class="text-gray-400 text-xs">Admin</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col overflow-y-auto">
+        <!-- Top Bar -->
+        <header class="h-16 glass flex items-center justify-between px-8 border-b sticky top-0 z-10">
+            <h1 class="text-xl font-semibold text-gray-800" id="section-title">Dashboard Overview</h1>
+            <div class="flex items-center space-x-4">
+                <span class="text-xs bg-indigo-100 text-indigo-600 px-3 py-1 rounded-full font-bold" id="plan-badge">PRO
+                    PLAN</span>
+                <button class="p-2 rounded-full hover:bg-gray-100">🔔</button>
+            </div>
+        </header>
+
+        <!-- Dynamic Content -->
+        <div class="p-8 space-y-8" id="content">
+
+            <!-- SECTION: Overview -->
+            <div id="section-overview" class="space-y-8">
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <div class="glass p-6 rounded-2xl shadow-sm border-l-4 border-indigo-500">
+                        <p class="text-sm text-gray-500 font-medium">Messages Sent</p>
+                        <h3 class="text-2xl font-bold mt-1" id="stat-messages">0 / 25k</h3>
+                        <div class="w-full bg-gray-200 h-1.5 mt-3 rounded-full overflow-hidden">
+                            <div class="bg-indigo-500 h-full" id="bar-messages" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="glass p-6 rounded-2xl shadow-sm border-l-4 border-purple-500">
+                        <p class="text-sm text-gray-500 font-medium">Conversations</p>
+                        <h3 class="text-2xl font-bold mt-1" id="stat-convo">0</h3>
+                    </div>
+                    <div class="glass p-6 rounded-2xl shadow-sm border-l-4 border-emerald-500">
+                        <p class="text-sm text-gray-500 font-medium">New Customers</p>
+                        <h3 class="text-2xl font-bold mt-1" id="stat-clients">0</h3>
+                    </div>
+                    <div class="glass p-6 rounded-2xl shadow-sm border-l-4 border-amber-500">
+                        <p class="text-sm text-gray-500 font-medium">LLM Tokens</p>
+                        <h3 class="text-2xl font-bold mt-1" id="stat-tokens">0 / 2M</h3>
+                    </div>
+                </div>
+
+                <!-- Charts Area -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="glass p-6 rounded-2xl shadow-sm h-80">
+                        <h4 class="font-semibold mb-4">Conversation Activity (Last 24h)</h4>
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                    <div class="glass p-6 rounded-2xl shadow-sm">
+                        <h4 class="font-semibold mb-4">Upcoming Appointments</h4>
+                        <div class="space-y-4" id="list-upcoming">
+                            <p class="text-gray-400 text-sm">No upcoming appointments found.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Customers -->
+                <div class="glass rounded-2xl shadow-sm overflow-hidden">
+                    <div class="p-6 border-b flex justify-between items-center">
+                        <h4 class="font-semibold">Recent Customer Interactions</h4>
+                        <button class="text-indigo-600 text-sm font-semibold">View All ➔</button>
+                    </div>
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-gray-400 text-xs uppercase font-bold">
+                            <tr>
+                                <th class="px-6 py-4">Customer</th>
+                                <th class="px-6 py-4">Phone</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-customers">
+                            <!-- JS injected rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- SECTION: API Settings -->
+            <div id="section-settings" class="hidden glass p-8 rounded-2xl shadow-sm max-w-2xl">
+                <h3 class="text-2xl font-bold mb-6">WhatsApp API Credentials</h3>
+                <form id="config-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">WhatsApp Business API Token</label>
+                        <input type="password" id="api-token"
+                            class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-4 border"
+                            placeholder="EAAB...">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Phone Number ID</label>
+                        <input type="text" id="phone-id"
+                            class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-4 border"
+                            placeholder="1023456789...">
+                    </div>
+                    <button type="submit"
+                        class="w-full bg-indigo-600 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition">Update
+                        Configuration</button>
+                </form>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        const API_BASE = "http://localhost:8000";
+        const token = localStorage.getItem('token');
+
+        if (!token) {
+            window.location.href = 'login.html';
+        }
+
+        let ENTERPRISE_ID = null;
+
+        // Utility to fetch with Auth
+        async function authFetch(url, options = {}) {
+            options.headers = {
+                ...options.headers,
+                'Authorization': `Bearer ${token}`
+            };
+            const response = await fetch(url, options);
+            if (response.status === 401) {
+                localStorage.removeItem('token');
+                window.location.href = 'login.html';
+            }
+            return response;
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            window.location.href = 'login.html';
+        }
+
+        // Switch Sections
+        function showSection(name) {
+            document.querySelectorAll('#content > div').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`section-${name}`).classList.remove('hidden');
+            document.getElementById('section-title').innerText = name.charAt(0).toUpperCase() + name.slice(1);
+        }
+
+        // Fetch Stats
+        async function loadDashboard() {
+            try {
+                // 0. Get User Info
+                const meRes = await authFetch(`${API_BASE}/dashboard/me`);
+                const me = await meRes.json();
+                ENTERPRISE_ID = me.enterprise_id;
+                document.getElementById('enterprise-name').innerText = me.sub.split('@')[0];
+
+                if (!ENTERPRISE_ID && me.role !== "superadmin") {
+                    alert("Account not linked to an enterprise.");
+                    return;
+                }
+
+                // 1. Load Summary Stats
+                const statsRes = await authFetch(`${API_BASE}/dashboard/stats/${ENTERPRISE_ID}`);
+                const stats = await statsRes.json();
+
+                if (stats.usage) {
+                    document.getElementById('stat-messages').innerText = `${stats.usage.messages_sent} / ${stats.plan.max_messages}`;
+                    document.getElementById('stat-convo').innerText = stats.usage.conversations_count;
+                    document.getElementById('stat-clients').innerText = stats.usage.clients_count;
+                    document.getElementById('stat-tokens').innerText = `${Math.floor(stats.usage.llm_tokens_used / 1000)}k / ${stats.plan.max_llm_tokens / 1000000}M`;
+
+                    const progress = (stats.usage.messages_sent / stats.plan.max_messages) * 100;
+                    document.getElementById('bar-messages').style.width = `${progress}%`;
+                    document.getElementById('plan-badge').innerText = `${stats.plan.name.toUpperCase()} PLAN`;
+                }
+
+                // 2. Load Upcoming Appts
+                const apptsRes = await authFetch(`${API_BASE}/dashboard/upcoming-appointments/${ENTERPRISE_ID}`);
+                const appts = await apptsRes.json();
+                const apptList = document.getElementById('list-upcoming');
+                if (appts.length > 0) {
+                    apptList.innerHTML = appts.map(a => `
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                            <div>
+                                <p class="font-semibold text-sm">${a.client_name}</p>
+                                <p class="text-xs text-indigo-500 font-medium">${new Date(a.appointment_date).toLocaleString()}</p>
+                            </div>
+                            <span class="text-xs font-bold uppercase ${a.status === 'scheduled' ? 'text-blue-500' : 'text-gray-400'}">${a.status}</span>
+                        </div>
+                    `).join('');
+                }
+
+                // 3. Load Recent Customers
+                const custRes = await authFetch(`${API_BASE}/dashboard/recent-customers/${ENTERPRISE_ID}`);
+                const customers = await custRes.json();
+                document.getElementById('table-customers').innerHTML = customers.map(c => `
+                    <tr class="border-b hover:bg-gray-50 transition border-gray-100">
+                        <td class="px-6 py-4 font-semibold text-gray-800">${c.name || 'Anonymous'}</td>
+                        <td class="px-6 py-4 text-gray-500 text-sm">${c.phone}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold uppercase">${c.status}</span>
+                        </td>
+                        <td class="px-6 py-4 text-gray-400 text-sm">${new Date(c.created_at).toLocaleDateString()}</td>
+                    </tr>
+                `).join('');
+
+            } catch (e) {
+                console.error("Dashboard failed to load:", e);
+            }
+        }
+
+        // Config Form
+        document.getElementById('config-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                enterprise_id: ENTERPRISE_ID,
+                access_token: document.getElementById('api-token').value,
+                whatsapp_business_id: document.getElementById('phone-id').value
+            };
+            const res = await authFetch(`${API_BASE}/admin/whatsapp-config`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) alert("Configuration updated successfully! ✓");
+        });
+
+        // Chart init
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['0h', '4h', '8h', '12h', '16h', '20h'],
+                datasets: [{
+                    label: 'Active Conversations',
+                    data: [2, 5, 12, 19, 15, 8],
+                    borderColor: '#6366f1',
+                    tension: 0.4,
+                    fill: { target: 'origin', above: 'rgba(99,102,241,0.1)' }
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+
+        loadDashboard();
+    </script>
+</body>
+
+</html>
